@@ -58,9 +58,8 @@ make install
 
 或仅安装驱动（仅能使用对OpenSUN寄存器的配置功能）
 ```bash
-insmod opensun_driver.ko
-# 或者
-modprobe opensun_driver
+make modules M=drivers/opensun
+insmod ./drivers/opensun/opensun_driver.ko
 ```
 
 ### 2. 内存热插拔操作
