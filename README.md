@@ -49,6 +49,14 @@ OpenSUN Driver 是一个 Linux 内核驱动，用于管理 OpenSUN 硬件设备�
 
 ### 1. 加载驱动
 
+直接编译整个内核并安装
+```bash
+make -j
+make modules_install
+make install
+```
+
+或仅安装驱动（仅能使用对OpenSUN寄存器的配置功能）
 ```bash
 insmod opensun_driver.ko
 # 或者
