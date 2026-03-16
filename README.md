@@ -1,119 +1,118 @@
 # OpenSUN Driver
 
-OpenSUN Driver 是一个 Linux 内核驱动，用于管理 OpenSUN 硬件设备以及通过 ConfigFS 接口提供动态 NUMA 内存热插拔功能。
+OpenSUN Driver is a Linux kernel driver for managing OpenSUN hardware devices and providing dynamic NUMA memory hotplug functionality through a ConfigFS interface.
 
-## 功能特性
+## Features
 
-1.  **动态 NUMA 节点管理 (Memory Hotplug)**
-    -   通过 ConfigFS 接口动态创建内存节点和内存范围。
-    -   支持将物理内存范围热添加到指定的 NUMA 节点。
-    -   支持内存上线 (online) 和下线 (offline) 操作。
+1.  **Dynamic NUMA Node Management (Memory Hotplug)**
+    -   Dynamically create memory nodes and memory ranges via the ConfigFS interface.
+    -   Support hot-adding physical memory ranges to designated NUMA nodes.
+    -   Support memory online and offline operations.
 
-2.  **PCI 设备寄存器访问**
-    -   自动探测 OpenSUN 设备 (基于目前OpenSUN设备采用Agilex 7 I Series FPGA的实现，目前硬编码为识别 Vendor: 0x8086, Device: 0x0ddb)。
-    -   通过 ConfigFS 暴露 PCI BAR2 空间的寄存器，支持读写操作。
-    -   驱动加载时自动初始化特定的寄存器值。
+2.  **PCI Device Register Access**
+    -   Automatic probing of OpenSUN devices (based on the current OpenSUN device implementation using the Agilex 7 I Series FPGA, the driver currently hard-codes identification for Vendor: 0x8086, Device: 0x0ddb).
+    -   Expose PCI BAR2 space registers via ConfigFS with read/write support.
+    -   Automatically initialize specific register values when the driver is loaded.
 
-## ConfigFS 目录结构
+## ConfigFS Directory Structure
 
-驱动加载后，会在 `/sys/kernel/config/opensun/` 下创建以下目录结构：
+After loading the driver, the following directory structure is created under `/sys/kernel/config/opensun/`:
 
 ```text
 /sys/kernel/config/opensun/
-├── devices/                 # PCI 设备组（自动管理）
-│   └── 0000:xx:xx.1/        # PCI 设备名 (仅 Function 1)
-│       ├── info                        # 设备信息 (RO)
-│       ├── test_reg                    # 寄存器 0x100
-│       ├── axi_size                    # 寄存器 0x700
-│       ├── device_bias                 # 寄存器 0x800
-│       ├── axi_user                    # 寄存器 0x900
-│       ├── byte_enable                 # 寄存器 0x1200
-│       ├── add_latency                 # 寄存器 0x2a00
-│       ├── enable                      # 寄存器 0x2b00
-│       ├── enable_dma_engine           # 寄存器 0x2c00
-│       ├── base_addr                   # 寄存器 0x3900
-│       ├── function_write_base_addr    # 寄存器 0x3a00
-│       ├── addr_remap_table_index      # 寄存器 0x4000
-│       └── addr_remap_table_value      # 寄存器 0x4100
+├── devices/                 # PCI device group (auto-managed)
+│   └── 0000:xx:xx.1/        # PCI device name (Function 1 only)
+│       ├── info                        # Device info (RO)
+│       ├── test_reg                    # Register 0x100
+│       ├── axi_size                    # Register 0x700
+│       ├── device_bias                 # Register 0x800
+│       ├── axi_user                    # Register 0x900
+│       ├── byte_enable                 # Register 0x1200
+│       ├── add_latency                 # Register 0x2a00
+│       ├── enable                      # Register 0x2b00
+│       ├── enable_dma_engine           # Register 0x2c00
+│       ├── base_addr                   # Register 0x3900
+│       ├── function_write_base_addr    # Register 0x3a00
+│       ├── addr_remap_table_index      # Register 0x4000
+│       └── addr_remap_table_value      # Register 0x4100
 │
-└── memory_nodes/            # 内存节点组（用户管理）
-    └── node_group_X/        # 用户创建的 NUMA 节点组
-        ├── os_node_nid      # 设置 NUMA Node ID
-        └── mem_range_Y/     # 用户创建的内存范围
-            ├── os_range_addr   # 物理起始地址
-            ├── os_range_size   # 内存大小
-            └── os_range_state  # 状态控制 (online/offline)
+└── memory_nodes/            # Memory node group (user-managed)
+    └── node_group_X/        # User-created NUMA node group
+        ├── os_node_nid      # Set the NUMA Node ID
+        └── mem_range_Y/     # User-created memory range
+            ├── os_range_addr   # Physical start address
+            ├── os_range_size   # Memory size
+            └── os_range_state  # State control (online/offline)
 ```
 
-## 使用说明
+## Usage
 
-### 1. 加载驱动
+### 1. Load the Driver
 
-直接编译整个内核并安装
+Build and install the entire kernel:
 ```bash
 make -j
 make modules_install
 make install
 ```
 
-或仅安装驱动（仅能使用对OpenSUN寄存器的配置功能）
+Or install only the driver module (only the OpenSUN register configuration functionality will be available):
 ```bash
 make modules M=drivers/opensun
 insmod ./drivers/opensun/opensun_driver.ko
 ```
 
-### 2. 内存热插拔操作
+### 2. Memory Hotplug Operations
 
-#### 步骤 1: 创建 NUMA 节点组
+#### Step 1: Create a NUMA Node Group
 ```bash
 cd /sys/kernel/config/opensun/memory_nodes/
 mkdir node0
 ```
 
-#### 步骤 2: 指定 NUMA Node ID
-将该组关联到系统中的某个 NUMA 节点（在本kernel中已经通过hack srat table的方式预留了0-15的numa node id，即可以选用0-15中的任意值）：
+#### Step 2: Specify the NUMA Node ID
+Associate the group with a NUMA node in the system (this kernel has reserved NUMA node IDs 0–15 by hacking the SRAT table, so any value from 0 to 15 can be used):
 ```bash
 echo 1 > node0/os_node_nid
 ```
 
-#### 步骤 3: 定义内存范围
-在节点组下创建一个内存范围对象：
+#### Step 3: Define a Memory Range
+Create a memory range object under the node group:
 ```bash
 mkdir node0/range0
 ```
 
-#### 步骤 4: 配置地址和大小
-设置物理内存的起始地址和大小（需对齐到 `memory_block_size_bytes`）：
+#### Step 4: Configure Address and Size
+Set the physical memory start address and size (must be aligned to `memory_block_size_bytes`):
 ```bash
-# 示例：地址 0x100000000，大小 1GB (0x40000000)
+# Example: address 0x100000000, size 1GB (0x40000000)
 echo 0x100000000 > node0/range0/os_range_addr
 echo 0x40000000 > node0/range0/os_range_size
 ```
 
-#### 步骤 5: 上线内存
-写入 `online` 或 `1` 触发内存热添加：
+#### Step 5: Bring Memory Online
+Write `online` or `1` to trigger memory hot-add:
 ```bash
 echo online > node0/range0/os_range_state
 ```
-*成功后，可以通过 `dmesg` 查看日志，或在 `/sys/devices/system/memory/` 下查看新添加的内存块。*
+*On success, check the logs via `dmesg`, or inspect the newly added memory blocks under `/sys/devices/system/memory/`.*
 
-#### 步骤 6: 下线内存
-写入 `offline` 或 `0` 移除内存：
+#### Step 6: Take Memory Offline
+Write `offline` or `0` to remove the memory:
 ```bash
 echo offline > node0/range0/os_range_state
 ```
 
-### 3. PCI 设备控制
+### 3. PCI Device Control
 
-当匹配的 PCI 设备插入或驱动加载时，`/sys/kernel/config/opensun/devices/` 下会自动出现对应的设备目录。
+When a matching PCI device is inserted or the driver is loaded, a corresponding device directory automatically appears under `/sys/kernel/config/opensun/devices/`.
 
-读取寄存器：
+Read a register:
 ```bash
 cat /sys/kernel/config/opensun/devices/0000\:01\:00.1/test_reg
 ```
 
-写入寄存器：
+Write a register:
 ```bash
 echo 0x1234 > /sys/kernel/config/opensun/devices/0000\:01\:00.1/test_reg
 ```
-
